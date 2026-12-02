@@ -1,30 +1,38 @@
-mod icon;
-mod window;
+use gpui_kit_assets::Assets;
+use gpui_linux_look_and_feel::{
+    AppWindow, HeaderBar,
+    gpui::{AnyView, App, AppContext as _, WindowBounds, WindowOptions, px, size},
+    gpui_component::Root,
+    init, window_options,
+};
 
-use adw::Application;
-use gtk::prelude::*;
-use gtk::{gio, glib};
-use window::Window;
+const TITLE: &str = "Whisker";
 
-const APP_ID: &str = "org.gtk_rs.CompositeTemplates1";
-
-fn main() -> glib::ExitCode {
-    // Register and include resources
-    gio::resources_register_include!("whisker.gresource").expect("Failed to register resources.");
-
-    // Create a new application
-    let app = Application::builder().application_id(APP_ID).build();
-
-    // Connect to "activate" signal of `app`
-    app.connect_activate(build_ui);
-
-    // Run the application
-    app.run()
-}
-
-fn build_ui(app: &Application) {
-    // Create new window and present it
-    let window = Window::new(app);
-    window.init_icons();
-    window.present();
+fn main() {
+    gpui_platform::application()
+        .with_assets(Assets)
+        .run(move |cx: &mut App| {
+            if let Err(e) = init(cx) {
+                eprintln!("theme not applied: {e}");
+            }
+            let options = WindowOptions {
+                app_id: Some("whisker".into()),
+                window_bounds: Some(WindowBounds::centered(size(px(720.), px(520.)), cx)),
+                ..window_options(cx)
+            };
+            let opened = cx.open_window(options, |window, cx| {
+                window.set_window_title(TITLE);
+                let content = cx.new(|_| gpui_linux_look_and_feel::gpui::Empty);
+                let shell = cx.new(|cx| {
+                    AppWindow::new(window, cx)
+                        .header(|_, _| HeaderBar::new().title(TITLE))
+                        .content(AnyView::from(content))
+                });
+                cx.new(|cx| Root::new(shell, window, cx))
+            });
+            if let Err(e) = opened {
+                eprintln!("could not open the window: {e}");
+                cx.quit();
+            }
+        });
 }

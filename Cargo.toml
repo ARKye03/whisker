@@ -1,13 +1,14 @@
 [package]
 name = "whisker"
-version = "0.1.0"
-edition = "2021"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.95"
 
 [dependencies]
-adw = { version = "0.7.1", package = "libadwaita", features = ["v1_6"] }
-fuzzy-matcher = "0.3.7"
-gtk = { version = "0.9.4", package = "gtk4", features = ["v4_16", "blueprint"] }
-once_cell = "1.20.2"
+gpui-kit-assets = "0.10"
+gpui-linux-look-and-feel = { git = "https://github.com/ARKye03/gpui-linux-look-and-feel", branch = "trunk" }
+gpui-platform = { package = "gpui-pre-platform", version = "=0.3.12" }
+nucleo-matcher = "0.3"
 
-[build-dependencies]
-glib-build-tools = "0.20.0"
+[dev-dependencies]
+tempfile = "3"
