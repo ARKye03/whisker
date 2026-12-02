@@ -1,0 +1,50 @@
+# Maintainer: ARKye03 <rafa03-dev@proton.me>
+
+# Release package built from this checkout; CI sets pkgver from the tag.
+pkgname=whisker
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Browse the icons of your system icon theme and copy their names"
+arch=(x86_64)
+url="https://github.com/ARKye03/whisker"
+license=(MIT)
+depends=(
+	gcc-libs
+	glibc
+	fontconfig
+	freetype2
+	libx11
+	libxcb
+	libxkbcommon
+	libxkbcommon-x11
+	vulkan-icd-loader
+	wayland
+)
+makedepends=(cargo git)
+provides=(whisker)
+conflicts=(whisker-git)
+# !lto: gcc LTO objects from wayland-backend fail to link with rust-lld
+options=(!debug !lto)
+
+_root=$(realpath "$startdir/../..")
+
+prepare() {
+	cd "$_root"
+	cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+	cd "$_root"
+	cargo build --frozen --release
+}
+
+check() {
+	cd "$_root"
+	cargo test --frozen --release
+}
+
+package() {
+	cd "$_root"
+	install -Dm755 target/release/whisker "$pkgdir/usr/bin/whisker"
+	install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,64 @@
+name: Arch release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Install tools
+        run: |
+          pacman -Syu --noconfirm git github-cli namcap
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: /usr/bin/pacman' > /etc/sudoers.d/builder
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .cargo-home/registry
+            .cargo-home/git
+            target
+          key: arch-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: arch-cargo-
+
+      - name: Build package
+        env:
+          # gpui-linux-look-and-feel is private; cargo fetches it with this read-only token
+          LAF_TOKEN: ${{ secrets.GPUI_LAF_TOKEN }}
+        run: |
+          set -euo pipefail
+          ver=${TAG#v}
+          grep -qx "version = \"$ver\"" Cargo.toml || { echo "Cargo.toml version does not match $TAG"; exit 1; }
+          sed -i "s/^pkgver=.*/pkgver=$ver/" packaging/arch/PKGBUILD
+          chown -R builder: .
+          sudo -u builder git config --global url."https://x-access-token:$LAF_TOKEN@github.com/ARKye03/gpui-linux-look-and-feel".insteadOf https://github.com/ARKye03/gpui-linux-look-and-feel
+          cd packaging/arch
+          sudo -u builder env CARGO_HOME="$GITHUB_WORKSPACE/.cargo-home" CARGO_NET_GIT_FETCH_WITH_CLI=true makepkg -s --noconfirm
+
+      - name: namcap
+        run: namcap packaging/arch/PKGBUILD packaging/arch/*.pkg.tar.zst || true
+
+      - name: Smoke test
+        run: |
+          pacman -U --noconfirm packaging/arch/*.pkg.tar.zst
+          # GUI only, no --version: check every shared library resolves
+          ! ldd /usr/bin/whisker | grep 'not found'
+
+      - name: Release
+        run: gh release create "$TAG" packaging/arch/*.pkg.tar.zst --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+
+      - name: Publish to [archxe]
+        env:
+          GH_TOKEN: ${{ secrets.PKGBUILDS_DISPATCH_TOKEN }}
+        run: gh api repos/ARKye03/PKGBUILDS/dispatches -f event_type=package-released -f "client_payload[repo]=$GITHUB_REPOSITORY" -f "client_payload[tag]=$TAG"
