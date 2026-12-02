@@ -7,8 +7,9 @@ use gpui_linux_look_and_feel::{
     gpui::{
         AnyElement, App, AppContext as _, ClipboardItem, Context, Div, Entity, Focusable as _,
         Image, ImageFormat, InteractiveElement as _, IntoElement, KeyBinding, ObjectFit,
-        ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
-        StyledImage as _, Window, actions, div, img, px, svg, uniform_list,
+        ParentElement as _, Render, ScrollStrategy, SharedString, StatefulInteractiveElement as _,
+        Styled as _, StyledImage as _, UniformListScrollHandle, Window, actions, div, img, px, svg,
+        uniform_list,
     },
     gpui_component::{
         ActiveTheme as _, h_flex,
@@ -48,6 +49,7 @@ pub struct Whisker {
     symbolic_only: bool,
     searcher: Searcher,
     logo: Arc<Image>,
+    scroll: UniformListScrollHandle,
 }
 
 fn columns(width: f32, cell: f32) -> usize {
@@ -83,6 +85,7 @@ impl Whisker {
             symbolic_only: false,
             searcher: Searcher::new(),
             logo: Arc::new(Image::from_bytes(ImageFormat::Svg, LOGO.to_vec())),
+            scroll: UniformListScrollHandle::new(),
         }
     }
 
@@ -99,6 +102,7 @@ impl Whisker {
         if let Some(icons) = &self.icons {
             let query = self.search.read(cx).value();
             self.visible = self.searcher.filter(icons, &query, self.symbolic_only);
+            self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         }
         cx.notify();
     }
@@ -164,6 +168,7 @@ impl Whisker {
                 range.map(|row| this.row(row, cols, cx)).collect::<Vec<_>>()
             }),
         )
+        .track_scroll(&self.scroll)
         .flex_1()
         .into_any_element()
     }
