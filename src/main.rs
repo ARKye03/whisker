@@ -6,6 +6,9 @@ use gpui_linux_look_and_feel::{
     init, window_options,
 };
 
+#[cfg_attr(not(test), expect(dead_code, reason = "wired up by the grid view"))]
+mod theme;
+
 const TITLE: &str = "Whisker";
 
 fn main() {
