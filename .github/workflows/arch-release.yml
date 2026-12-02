@@ -33,18 +33,14 @@ jobs:
           restore-keys: arch-cargo-
 
       - name: Build package
-        env:
-          # gpui-linux-look-and-feel is private; cargo fetches it with this read-only token
-          LAF_TOKEN: ${{ secrets.GPUI_LAF_TOKEN }}
         run: |
           set -euo pipefail
           ver=${TAG#v}
           grep -qx "version = \"$ver\"" Cargo.toml || { echo "Cargo.toml version does not match $TAG"; exit 1; }
           sed -i "s/^pkgver=.*/pkgver=$ver/" packaging/arch/PKGBUILD
           chown -R builder: .
-          sudo -u builder git config --global url."https://x-access-token:$LAF_TOKEN@github.com/ARKye03/gpui-linux-look-and-feel".insteadOf https://github.com/ARKye03/gpui-linux-look-and-feel
           cd packaging/arch
-          sudo -u builder env CARGO_HOME="$GITHUB_WORKSPACE/.cargo-home" CARGO_NET_GIT_FETCH_WITH_CLI=true makepkg -s --noconfirm
+          sudo -u builder env CARGO_HOME="$GITHUB_WORKSPACE/.cargo-home" makepkg -s --noconfirm
 
       - name: namcap
         run: namcap packaging/arch/PKGBUILD packaging/arch/*.pkg.tar.zst || true
