@@ -3,16 +3,34 @@ name: Arch release
 on:
   push:
     tags: ['v*']
+  # The tag push re-dispatches this workflow on the default branch: caches saved
+  # by tag-ref runs are scoped to that tag and never restored by the next one.
+  # Also lets you re-run a release by hand without moving the tag.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to build and release
+        required: true
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
+  dispatch:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run arch-release.yml -R "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}" -f tag="$GITHUB_REF_NAME"
+
   package:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ inputs.tag }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Install tools
@@ -22,6 +40,8 @@ jobs:
           echo 'builder ALL=(ALL) NOPASSWD: /usr/bin/pacman' > /etc/sudoers.d/builder
 
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
 
       - uses: actions/cache@v4
         with:
