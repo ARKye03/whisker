@@ -1,14 +1,17 @@
+use app::{Whisker, bind_search_shortcut};
 use gpui_kit_assets::Assets;
 use gpui_linux_look_and_feel::{
-    AppWindow, HeaderBar,
-    gpui::{AnyView, App, AppContext as _, WindowBounds, WindowOptions, px, size},
+    AppWindow, HeaderBar, ToggleChip,
+    gpui::{
+        AnyView, App, AppContext as _, ParentElement as _, Styled as _, WindowBounds,
+        WindowOptions, div, px, size,
+    },
     gpui_component::Root,
     init, window_options,
 };
 
-#[cfg_attr(not(test), expect(dead_code, reason = "wired up by the grid view"))]
+mod app;
 mod search;
-#[cfg_attr(not(test), expect(dead_code, reason = "wired up by the grid view"))]
 mod theme;
 
 const TITLE: &str = "Whisker";
@@ -27,11 +30,30 @@ fn main() {
             };
             let opened = cx.open_window(options, |window, cx| {
                 window.set_window_title(TITLE);
-                let content = cx.new(|_| gpui_linux_look_and_feel::gpui::Empty);
+                let app = cx.new(|cx| Whisker::new(window, cx));
+                let search = app.read(cx).search.clone();
+                bind_search_shortcut(search.clone(), cx);
                 let shell = cx.new(|cx| {
+                    // Re-render the header so the chip follows the filter state.
+                    cx.observe(&app, |_, _, cx| cx.notify()).detach();
+                    let toggled = app.clone();
+                    let content = AnyView::from(app.clone());
                     AppWindow::new(window, cx)
-                        .header(|_, _| HeaderBar::new().title(TITLE))
-                        .content(AnyView::from(content))
+                        .header(move |_, cx| {
+                            let chip = ToggleChip::new("symbolic", "Symbolic")
+                                .selected(app.read(cx).symbolic_only())
+                                .on_toggle({
+                                    let app = toggled.clone();
+                                    move |on, _, cx| {
+                                        app.update(cx, |app, cx| app.set_symbolic_only(on, cx))
+                                    }
+                                });
+                            HeaderBar::new()
+                                .title(TITLE)
+                                .search(search.clone())
+                                .end(div().pr_2().child(chip))
+                        })
+                        .content(content)
                 });
                 cx.new(|cx| Root::new(shell, window, cx))
             });
